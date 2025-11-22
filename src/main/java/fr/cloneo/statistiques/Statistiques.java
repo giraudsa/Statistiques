@@ -12,136 +12,130 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
-import java.util.NoSuchElementException;
-import java.util.UUID;
 import java.util.Map.Entry;
+import java.util.NoSuchElementException;
 import java.util.Queue;
 import java.util.Set;
-
+import java.util.UUID;
 
 public class Statistiques {
-	//CONSTANTES
-	private static Class<?> dictionaryType = Map.class;
-	private static Class<?> collectionType = Collection.class;
-	private static Class<?> stringType = String.class;
-	private static Class<?> dateType = Date.class;
-	
-	private Queue<Object> aTraiter = new SetQueue();
+	// CONSTANTES
+	private static final Class<?> dictionaryType = Map.class;
+	private static final Class<?> collectionType = Collection.class;
+	private static final Class<?> stringType = String.class;
+	private static final Class<?> dateType = Date.class;
 
-	private Map<Class<?>, Set<Object>> classement = new HashMap<>();
-	public Map<Class<?>, Set<Object>> getClassement(){
+	private final Queue<Object> aTraiter = new SetQueue<>();
+
+	private final Map<Class<?>, Set<Object>> classement = new HashMap<>();
+
+	public Map<Class<?>, Set<Object>> getClassement() {
 		return classement;
 	}
-	
-	private Object objetSource;
-	public Object getObjetSource(){
+
+	private final Object objetSource;
+
+	public Object getObjetSource() {
 		return objetSource;
 	}
-	
-	public Statistiques(Object object) throws IllegalArgumentException, IllegalAccessException, NoSuchMethodException, SecurityException, InstantiationException, InvocationTargetException {
+
+	public Statistiques(Object object) throws IllegalArgumentException, IllegalAccessException, NoSuchMethodException,
+			SecurityException, InstantiationException, InvocationTargetException {
 		objetSource = object;
 		aTraiter.add(objetSource);
 		classe();
 	}
-	
-	private void classe() throws IllegalArgumentException, IllegalAccessException, NoSuchMethodException, SecurityException, InstantiationException, InvocationTargetException {
-		while(!aTraiter.isEmpty()){
+
+	private void classe() throws IllegalArgumentException, IllegalAccessException, NoSuchMethodException,
+			SecurityException, InstantiationException, InvocationTargetException {
+		while (!aTraiter.isEmpty()) {
 			traite(aTraiter.poll());
 		}
 	}
 
-	private void traite(Object obj) throws IllegalArgumentException, IllegalAccessException, NoSuchMethodException, SecurityException, InstantiationException, InvocationTargetException {
+	private void traite(Object obj) throws IllegalArgumentException, IllegalAccessException, NoSuchMethodException,
+			SecurityException, InstantiationException, InvocationTargetException {
 		range(obj);
-		if(obj == null || TypeExtension.isSimple(obj.getClass())) return;
-		List<Champ> champs = TypeExtension.getFields(obj.getClass(), this);
-		for(Champ champ : champs){
-				Class<?> type = champ.type;
-				Object objFils = champ.get(obj);
-				if (objFils == null){
-					//void.class
-				}else if(type.isEnum() || champ.isSimple){
-					aTraiter(objFils);
-				}else if (dictionaryType.isAssignableFrom(type)){
-					@SuppressWarnings("unchecked")
-					Map<Object, Object> map = (Map<Object, Object>)objFils;
-					for(Entry<Object, Object> entry : map.entrySet()){
-						Object key = entry.getKey();
-						Object value = entry.getValue();
-						aTraiter(key);
-						aTraiter(value);
-					}
-				}else if (type != stringType && collectionType.isAssignableFrom(type)){
-					Collection<?> collection = (Collection<?>)objFils;
-					for(Object iter : collection){
-						aTraiter(iter);
-					}
-				}else if (type.getPackage() == null || ! type.getPackage().getName().startsWith("System")){
-					aTraiter(objFils);					
-				}else if (dateType.isAssignableFrom(type)){
-					aTraiter(objFils);
+		if (obj == null || TypeExtension.isSimple(obj.getClass()))
+			return;
+		var champs = TypeExtension.getFields(obj.getClass(), this);
+		for (var champ : champs) {
+			var type = champ.type;
+			var objFils = champ.get(obj);
+			if (objFils == null) {
+				// void.class
+			} else if (type.isEnum() || champ.isSimple) {
+				aTraiter(objFils);
+			} else if (dictionaryType.isAssignableFrom(type)) {
+				@SuppressWarnings("unchecked")
+				var map = (Map<Object, Object>) objFils;
+				for (var entry : map.entrySet()) {
+					aTraiter(entry.getKey());
+					aTraiter(entry.getValue());
 				}
+			} else if (type != stringType && collectionType.isAssignableFrom(type)) {
+				var collection = (Collection<?>) objFils;
+				for (var iter : collection) {
+					aTraiter(iter);
+				}
+			} else if (type.getPackage() == null || !type.getPackage().getName().startsWith("System")) {
+				aTraiter(objFils);
+			} else if (dateType.isAssignableFrom(type)) {
+				aTraiter(objFils);
+			}
 		}
 	}
 
-	private void range(Object obj) throws NoSuchMethodException, SecurityException, InstantiationException, IllegalAccessException, IllegalArgumentException, InvocationTargetException {
-		if(obj != null && obj.getClass().isPrimitive()){
-			
-			Constructor<?> constructor = TypeExtension.getTypeEnveloppe(obj.getClass()).getConstructor(obj.getClass()); 
+	private void range(Object obj) throws NoSuchMethodException, SecurityException, InstantiationException,
+			IllegalAccessException, IllegalArgumentException, InvocationTargetException {
+		if (obj != null && obj.getClass().isPrimitive()) {
+			var constructor = TypeExtension.getTypeEnveloppe(obj.getClass()).getConstructor(obj.getClass());
 			obj = constructor.newInstance(obj);
 		}
-		Set<Object> set = getSet(obj);
+		var set = getSet(obj);
 		set.add(obj);
 	}
-	
-	private void aTraiter(Object obj){
-		if(!estDejaTraite(obj)) aTraiter.add(obj);
+
+	private void aTraiter(Object obj) {
+		if (!estDejaTraite(obj))
+			aTraiter.add(obj);
 	}
 
-	private boolean estDejaTraite(Object obj){
-		Set<Object> set = getSet(obj);
+	private boolean estDejaTraite(Object obj) {
+		var set = getSet(obj);
 		return set.contains(obj);
 	}
-	
-	
 
 	private Set<Object> getSet(Object obj) {
 		Class<?> clazz = obj == null ? void.class : obj.getClass();
-		Set<Object> ret = classement.get(clazz);
-		if(ret == null){
-			ret = new HashSet<>();
-			classement.put(clazz, ret);
-		}
-		return ret;
+		return classement.computeIfAbsent(clazz, k -> new HashSet<>());
 	}
-	
-	@Override public String toString(){
-		StringBuilder sb = new StringBuilder();
-		sb.append("classe;nombre instances");
-		sb.append(System.lineSeparator());
-		for (Entry<Class<?>, Set<Object>> entry : classement.entrySet() ){
-			Class<?> clazz = entry.getKey();
+
+	@Override
+	public String toString() {
+		var sb = new StringBuilder();
+		sb.append("classe;nombre instances").append(System.lineSeparator());
+		for (var entry : classement.entrySet()) {
+			var clazz = entry.getKey();
 			int nombre = entry.getValue().size();
-			sb.append(clazz.getSimpleName() + ";" + nombre);
-			sb.append(System.lineSeparator());
+			sb.append(clazz.getSimpleName()).append(";").append(nombre).append(System.lineSeparator());
 		}
 		return sb.toString();
 	}
-	
-	public int getNombreInstance(Class<?> clazz){
+
+	public int getNombreInstance(Class<?> clazz) {
 		return classement.get(clazz) == null ? 0 : classement.get(clazz).size();
 	}
-	
-	private class Champ{
-		
-		 Field info;
-		 Class<?> type;
-		 boolean isSimple;
 
-		 Object get(Object obj) throws IllegalArgumentException, IllegalAccessException {
-				return info.get(obj);
+	private static class Champ {
+		Field info;
+		Class<?> type;
+		boolean isSimple;
+
+		Object get(Object obj) throws IllegalArgumentException, IllegalAccessException {
+			return info.get(obj);
 		}
 
 		public Champ(Field info, Boolean isSimple) {
@@ -151,64 +145,57 @@ public class Statistiques {
 				type = info.getType();
 			}
 		}
-		
 	}
-	
+
 	private static class TypeExtension {
-		
-		private static Set<Class<?>> simpleTypes = new HashSet<Class<?>>(Arrays.asList(Boolean.class, Byte.class, Short.class, Integer.class, Long.class, Float.class, Double.class, 
-				String.class, Date.class, void.class, UUID.class)); 
+		private static final Set<Class<?>> simpleTypes = Set.of(Boolean.class, Byte.class, Short.class, Integer.class,
+				Long.class, Float.class, Double.class, String.class, Date.class, void.class, UUID.class);
 
 		public static boolean isSimple(Class<?> type) {
 			return type.isPrimitive() || type.isEnum() || simpleTypes.contains(type);
 		}
 
-		private static Map<Class<?>, List<Champ>> serializablefieldsOfType = new HashMap<Class<?>, List<Champ>>();
-			
+		private static final Map<Class<?>, List<Champ>> serializablefieldsOfType = new HashMap<>();
+
 		public static List<Champ> getFields(Class<?> type, Statistiques statistiques) {
-			List<Champ> fields = serializablefieldsOfType.get(type);
-			if (fields == null){
-				fields = new ArrayList<Champ>();
-				Class<?> parent = type;
-				List<Field> fieldstmp = new ArrayList<>();
-				while(parent != Object.class){
+			return serializablefieldsOfType.computeIfAbsent(type, t -> {
+				var fields = new ArrayList<Champ>();
+				var parent = t;
+				var fieldstmp = new ArrayList<Field>();
+				while (parent != Object.class) {
 					fieldstmp.addAll(Arrays.asList(parent.getDeclaredFields()));
 					parent = parent.getSuperclass();
 				}
-				for (Field info : fieldstmp) {
+				for (var info : fieldstmp) {
 					info.setAccessible(true);
-					if (!Modifier.isFinal(info.getModifiers())) {//on ne compte pas les attributs finaux
-						Class<?> fieldType = info.getType();
-						Champ champ = statistiques.new Champ(info, isSimple(fieldType));
+					if (!Modifier.isFinal(info.getModifiers())) {
+						var fieldType = info.getType();
+						var champ = new Champ(info, isSimple(fieldType));
 						fields.add(champ);
 					}
-				}			
-				serializablefieldsOfType.put(type, fields) ;
-			}
-			return fields;
+				}
+				return fields;
+			});
 		}
-		
-		private static Map<Class<?>, Class<?>> dicoTypePrimitifToEnveloppe = new HashMap<>();
-		static {
-			dicoTypePrimitifToEnveloppe.put(boolean.class, Boolean.class);
-			dicoTypePrimitifToEnveloppe.put(char.class, Character.class);
-			dicoTypePrimitifToEnveloppe.put(byte.class, Byte.class);
-			dicoTypePrimitifToEnveloppe.put(short.class, Short.class);
-			dicoTypePrimitifToEnveloppe.put(int.class, Integer.class);
-			dicoTypePrimitifToEnveloppe.put(long.class, Long.class);
-			dicoTypePrimitifToEnveloppe.put(float.class, Float.class);
-			dicoTypePrimitifToEnveloppe.put(double.class, Double.class);
-		}
-		public static Class<?> getTypeEnveloppe(Class<?> typePrimitif){
+
+		private static final Map<Class<?>, Class<?>> dicoTypePrimitifToEnveloppe = Map.of(
+				boolean.class, Boolean.class,
+				char.class, Character.class,
+				byte.class, Byte.class,
+				short.class, Short.class,
+				int.class, Integer.class,
+				long.class, Long.class,
+				float.class, Float.class,
+				double.class, Double.class);
+
+		public static Class<?> getTypeEnveloppe(Class<?> typePrimitif) {
 			return dicoTypePrimitifToEnveloppe.get(typePrimitif);
 		}
 	}
-	
-	private class SetQueue<E> implements Queue<E>{
 
-		private Set<E> queue = new LinkedHashSet<>();
-		
-		
+	private static class SetQueue<E> implements Queue<E> {
+		private final Set<E> queue = new LinkedHashSet<>();
+
 		@Override
 		public int size() {
 			return queue.size();
@@ -281,32 +268,36 @@ public class Statistiques {
 
 		@Override
 		public E remove() {
-			if(queue.isEmpty()) throw new NoSuchElementException();
-			E e = queue.iterator().next();
-			queue.remove(e);
+			if (queue.isEmpty())
+				throw new NoSuchElementException();
+			var iterator = queue.iterator();
+			var e = iterator.next();
+			iterator.remove();
 			return e;
 		}
 
 		@Override
 		public E poll() {
-			if(queue.isEmpty()) return null;
-			E e = queue.iterator().next();
-			queue.remove(e);
+			if (queue.isEmpty())
+				return null;
+			var iterator = queue.iterator();
+			var e = iterator.next();
+			iterator.remove();
 			return e;
 		}
 
 		@Override
 		public E element() {
-			if(queue.isEmpty()) return null;
-			E e = queue.iterator().next();
-			return e;
+			if (queue.isEmpty())
+				throw new NoSuchElementException();
+			return queue.iterator().next();
 		}
 
 		@Override
 		public E peek() {
-			if(queue.isEmpty()) throw new NoSuchElementException();
-			E e = queue.iterator().next();
-			return e;
+			if (queue.isEmpty())
+				return null;
+			return queue.iterator().next();
 		}
 	}
 }
